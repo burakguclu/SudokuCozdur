@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sudoku Çözdür</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+      :root {
+        --primary: #6c5ce7;
+        --primary-dark: #5a4bd1;
+        --primary-light: #a29bfe;
+        --bg: #0f0f1a;
+        --bg-card: #1a1a2e;
+        --bg-input: #16213e;
+        --text: #eef0f6;
+        --text-muted: #8892b0;
+        --border: #2d2d5e;
+        --success: #00cec9;
+        --error: #ff6b6b;
+        --given: #ccd6f6;
+        --solved: #00cec9;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      header {
+        text-align: center;
+        padding: 2rem 1rem 1rem;
+        width: 100%;
+      }
+
+      header h1 {
+        font-size: 2.2rem;
+        font-weight: 800;
+        background: linear-gradient(
+          135deg,
+          var(--primary-light),
+          var(--success)
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -0.5px;
+      }
+
+      header p {
+        color: var(--text-muted);
+        margin-top: 0.4rem;
+        font-size: 0.95rem;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 960px;
+        padding: 0 1rem 3rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5rem;
+      }
+
+      /* Upload Area */
+      .upload-area {
+        width: 100%;
+        border: 2px dashed var(--border);
+        border-radius: 16px;
+        padding: 2.5rem 1rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+        background: var(--bg-card);
+        position: relative;
+      }
+
+      .upload-area:hover,
+      .upload-area.drag-over {
+        border-color: var(--primary);
+        background: rgba(108, 92, 231, 0.08);
+      }
+
+      .upload-area svg {
+        width: 48px;
+        height: 48px;
+        stroke: var(--primary-light);
+        margin-bottom: 0.8rem;
+      }
+
+      .upload-area h3 {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 0.3rem;
+      }
+
+      .upload-area span {
+        color: var(--text-muted);
+        font-size: 0.85rem;
+      }
+
+      .upload-area input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      /* Preview */
+      .preview-wrapper {
+        display: none;
+        width: 100%;
+        background: var(--bg-card);
+        border-radius: 16px;
+        padding: 1rem;
+        position: relative;
+      }
+
+      .preview-wrapper.show {
+        display: block;
+      }
+
+      .preview-wrapper img {
+        width: 100%;
+        max-height: 400px;
+        object-fit: contain;
+        border-radius: 8px;
+      }
+
+      .btn-remove-img {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        background: var(--error);
+        border: none;
+        color: #fff;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Buttons */
+      .btn {
+        padding: 0.75rem 2rem;
+        border: none;
+        border-radius: 12px;
+        font-family: inherit;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.25s;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .btn-primary {
+        background: linear-gradient(
+          135deg,
+          var(--primary),
+          var(--primary-dark)
+        );
+        color: #fff;
+        box-shadow: 0 4px 20px rgba(108, 92, 231, 0.35);
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 28px rgba(108, 92, 231, 0.5);
+      }
+      .btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+
+      .btn-success {
+        background: linear-gradient(135deg, var(--success), #00b894);
+        color: #0f0f1a;
+        box-shadow: 0 4px 20px rgba(0, 206, 201, 0.3);
+      }
+
+      .btn-success:hover {
+        transform: translateY(-2px);
+      }
+      .btn-success:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn-outline {
+        background: transparent;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+      }
+
+      .btn-outline:hover {
+        border-color: var(--primary-light);
+        color: var(--primary-light);
+      }
+
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      /* Loading */
+      .loading-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 15, 26, 0.85);
+        z-index: 100;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 1.2rem;
+      }
+
+      .loading-overlay.show {
+        display: flex;
+      }
+
+      .spinner {
+        width: 56px;
+        height: 56px;
+        border: 4px solid var(--border);
+        border-top-color: var(--primary-light);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .loading-overlay p {
+        font-size: 1.05rem;
+        color: var(--text-muted);
+      }
+
+      .loading-overlay .progress-text {
+        font-size: 0.85rem;
+        color: var(--primary-light);
+      }
+
+      /* Sudoku Grid */
+      .grid-section {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.2rem;
+      }
+
+      .grid-section.show {
+        display: flex;
+      }
+
+      .grid-section h2 {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--primary-light);
+      }
+
+      .grid-info {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        text-align: center;
+      }
+
+      .sudoku-grid {
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
+        gap: 0;
+        width: 100%;
+        max-width: 450px;
+        border: 3px solid var(--primary);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--bg-card);
+      }
+
+      .sudoku-grid input {
+        width: 100%;
+        aspect-ratio: 1;
+        text-align: center;
+        font-size: 1.25rem;
+        font-family: "Inter", monospace;
+        font-weight: 600;
+        border: 1px solid var(--border);
+        background: var(--bg-input);
+        color: var(--given);
+        outline: none;
+        transition: background 0.2s;
+      }
+
+      .sudoku-grid input:focus {
+        background: rgba(108, 92, 231, 0.15);
+        z-index: 1;
+      }
+
+      .sudoku-grid input.solved {
+        color: var(--solved);
+        font-weight: 500;
+      }
+
+      .sudoku-grid input.error {
+        background: rgba(255, 107, 107, 0.15);
+        color: var(--error);
+      }
+
+      /* 3x3 box borders */
+      .sudoku-grid input:nth-child(3n) {
+        border-right: 2.5px solid var(--primary);
+      }
+      .sudoku-grid input:nth-child(9n) {
+        border-right: none;
+      }
+      .sudoku-grid input:nth-child(n + 19):nth-child(-n + 27) {
+        border-bottom: 2.5px solid var(--primary);
+      }
+      .sudoku-grid input:nth-child(n + 46):nth-child(-n + 54) {
+        border-bottom: 2.5px solid var(--primary);
+      }
+      .sudoku-grid input:nth-child(n + 73):nth-child(-n + 81) {
+        border-bottom: none;
+      }
+
+      /* Result message */
+      .result-msg {
+        display: none;
+        padding: 0.8rem 1.5rem;
+        border-radius: 12px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-align: center;
+      }
+
+      .result-msg.success {
+        display: block;
+        background: rgba(0, 206, 201, 0.12);
+        color: var(--success);
+        border: 1px solid rgba(0, 206, 201, 0.3);
+      }
+
+      .result-msg.error {
+        display: block;
+        background: rgba(255, 107, 107, 0.12);
+        color: var(--error);
+        border: 1px solid rgba(255, 107, 107, 0.3);
+      }
+
+      /* Canvas hidden */
+      #processingCanvas {
+        display: none;
+      }
+
+      /* Footer */
+      footer {
+        margin-top: auto;
+        padding: 1.5rem;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+      }
+
+      /* Responsive */
+      @media (max-width: 600px) {
+        header h1 {
+          font-size: 1.6rem;
+        }
+        .sudoku-grid input {
+          font-size: 1rem;
+        }
+        .btn {
+          padding: 0.6rem 1.2rem;
+          font-size: 0.9rem;
+        }
+      }
+
+      /* Manual entry toggle */
+      .manual-toggle {
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        transition: color 0.2s;
+      }
+
+      .manual-toggle:hover {
+        color: var(--primary-light);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🧩 Sudoku Çözdür</h1>
+      <p>Sudoku fotoğrafını yükle, otomatik tanınsın ve çözülsün!</p>
+    </header>
+
+    <div class="container">
+      <!-- Upload -->
+      <div class="upload-area" id="uploadArea">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="1.5"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+          />
+        </svg>
+        <h3>Sudoku Görselini Yükle</h3>
+        <span>Sürükle-bırak veya tıklayarak seç (.jpg, .png, .webp)</span>
+        <input type="file" id="fileInput" accept="image/*" />
+      </div>
+
+      <!-- Preview -->
+      <div class="preview-wrapper" id="previewWrapper">
+        <button class="btn-remove-img" id="btnRemoveImg" title="Görseli kaldır">
+          ✕
+        </button>
+        <img id="previewImg" alt="Yüklenen sudoku" />
+      </div>
+
+      <!-- Actions -->
+      <div class="actions" id="mainActions">
+        <button class="btn btn-primary" id="btnAnalyze" disabled>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="2"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+            />
+          </svg>
+          Görseli Analiz Et
+        </button>
+        <span class="manual-toggle" id="btnManualEntry">veya elle gir →</span>
+      </div>
+
+      <!-- Grid Section -->
+      <div class="grid-section" id="gridSection">
+        <h2 id="gridTitle">Tanınan Sudoku</h2>
+        <p class="grid-info">
+          Yanlış tanınan hücreleri düzeltebilirsiniz. Boş hücreleri 0 veya boş
+          bırakın.
+        </p>
+        <div class="sudoku-grid" id="sudokuGrid"></div>
+        <div class="result-msg" id="resultMsg"></div>
+        <div class="actions">
+          <button class="btn btn-success" id="btnSolve">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="2"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            Çöz!
+          </button>
+          <button class="btn btn-outline" id="btnClear">Temizle</button>
+          <button class="btn btn-outline" id="btnReset">Başa Dön</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="spinner"></div>
+      <p id="loadingText">Görsel analiz ediliyor…</p>
+      <span class="progress-text" id="progressText"></span>
+    </div>
+
+    <!-- Hidden Canvas for image processing -->
+    <canvas id="processingCanvas"></canvas>
+
+    <footer>
+      Sudoku Çözdür &copy; 2026 &mdash; Tesseract.js ile güçlendirildi
+    </footer>
+
+    <script>
+      (function () {
+        // --- DOM Elements ---
+        const fileInput = document.getElementById("fileInput");
+        const uploadArea = document.getElementById("uploadArea");
+        const previewWrapper = document.getElementById("previewWrapper");
+        const previewImg = document.getElementById("previewImg");
+        const btnRemoveImg = document.getElementById("btnRemoveImg");
+        const btnAnalyze = document.getElementById("btnAnalyze");
+        const btnManualEntry = document.getElementById("btnManualEntry");
+        const gridSection = document.getElementById("gridSection");
+        const gridTitle = document.getElementById("gridTitle");
+        const sudokuGrid = document.getElementById("sudokuGrid");
+        const btnSolve = document.getElementById("btnSolve");
+        const btnClear = document.getElementById("btnClear");
+        const btnReset = document.getElementById("btnReset");
+        const loadingOverlay = document.getElementById("loadingOverlay");
+        const loadingText = document.getElementById("loadingText");
+        const progressText = document.getElementById("progressText");
+        const resultMsg = document.getElementById("resultMsg");
+        const canvas = document.getElementById("processingCanvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const mainActions = document.getElementById("mainActions");
+
+        let currentBoard = Array.from({ length: 9 }, () => Array(9).fill(0));
+        let givenCells = Array.from({ length: 9 }, () => Array(9).fill(false));
+        let tesseractWorker = null;
+
+        // ========================================================
+        //  IMAGE PROCESSING UTILITIES
+        // ========================================================
+
+        /** Convert RGBA pixel array to flat grayscale array */
+        function toGrayscale(data, w, h) {
+          const gray = new Uint8Array(w * h);
+          for (let i = 0; i < gray.length; i++) {
+            const j = i * 4;
+            gray[i] = Math.round(
+              0.299 * data[j] + 0.587 * data[j + 1] + 0.114 * data[j + 2],
+            );
+          }
+          return gray;
+        }
+
+        /** Otsu's method — find the optimal binary threshold automatically */
+        function otsuThreshold(gray) {
+          const hist = new Array(256).fill(0);
+          for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+
+          const total = gray.length;
+          let sum = 0;
+          for (let i = 0; i < 256; i++) sum += i * hist[i];
+
+          let sumB = 0,
+            wB = 0,
+            wF = 0,
+            best = 0,
+            thresh = 0;
+          for (let t = 0; t < 256; t++) {
+            wB += hist[t];
+            if (wB === 0) continue;
+            wF = total - wB;
+            if (wF === 0) break;
+            sumB += t * hist[t];
+            const mB = sumB / wB;
+            const mF = (sum - sumB) / wF;
+            const between = wB * wF * (mB - mF) * (mB - mF);
+            if (between > best) {
+              best = between;
+              thresh = t;
+            }
+          }
+          return thresh;
+        }
+
+        /** Adaptive threshold (block-based mean) for uneven lighting */
+        function adaptiveThreshold(gray, w, h, blockSize = 15, C = 8) {
+          const out = new Uint8Array(w * h);
+          const half = Math.floor(blockSize / 2);
+
+          // Build integral image for fast mean computation
+          const integral = new Float64Array((w + 1) * (h + 1));
+          for (let y = 0; y < h; y++) {
+            let rowSum = 0;
+            for (let x = 0; x < w; x++) {
+              rowSum += gray[y * w + x];
+              integral[(y + 1) * (w + 1) + (x + 1)] =
+                rowSum + integral[y * (w + 1) + (x + 1)];
+            }
+          }
+
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const x1 = Math.max(0, x - half);
+              const y1 = Math.max(0, y - half);
+              const x2 = Math.min(w - 1, x + half);
+              const y2 = Math.min(h - 1, y + half);
+              const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+
+              const iw = w + 1;
+              const s =
+                integral[(y2 + 1) * iw + (x2 + 1)] -
+                integral[y1 * iw + (x2 + 1)] -
+                integral[(y2 + 1) * iw + x1] +
+                integral[y1 * iw + x1];
+              const mean = s / count;
+
+              out[y * w + x] = gray[y * w + x] < mean - C ? 0 : 255;
+            }
+          }
+          return out;
+        }
+
+        /** Simple 3x3 Gaussian blur */
+        function gaussianBlur3x3(gray, w, h) {
+          const kernel = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+          const kSum = 16;
+          const out = new Uint8Array(w * h);
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              let s = 0,
+                ki = 0;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  s += gray[(y + dy) * w + (x + dx)] * kernel[ki++];
+                }
+              }
+              out[y * w + x] = Math.round(s / kSum);
+            }
+          }
+          // Copy borders
+          for (let x = 0; x < w; x++) {
+            out[x] = gray[x];
+            out[(h - 1) * w + x] = gray[(h - 1) * w + x];
+          }
+          for (let y = 0; y < h; y++) {
+            out[y * w] = gray[y * w];
+            out[y * w + w - 1] = gray[y * w + w - 1];
+          }
+          return out;
+        }
+
+        /** Morphological erosion (3x3) — makes dark areas larger, removes thin white noise */
+        function erode(binary, w, h) {
+          const out = new Uint8Array(w * h);
+          out.fill(255);
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              let min = 255;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  const v = binary[(y + dy) * w + (x + dx)];
+                  if (v < min) min = v;
+                }
+              }
+              out[y * w + x] = min;
+            }
+          }
+          return out;
+        }
+
+        /** Morphological dilation (3x3) — makes dark areas smaller */
+        function dilate(binary, w, h) {
+          const out = new Uint8Array(w * h);
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              let max = 0;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  const v = binary[(y + dy) * w + (x + dx)];
+                  if (v > max) max = v;
+                }
+              }
+              out[y * w + x] = max;
+            }
+          }
+          return out;
+        }
+
+        /** Morphological opening = erode then dilate — removes thin lines / noise */
+        function morphOpen(binary, w, h) {
+          return dilate(erode(binary, w, h), w, h);
+        }
+
+        /** Find bounding box of dark pixels in a binary image (0=dark, 255=white) */
+        function findDarkBoundingBox(binary, w, h) {
+          let minX = w,
+            minY = h,
+            maxX = -1,
+            maxY = -1;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if (binary[y * w + x] === 0) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < 0) return null; // No dark pixels
+          return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+        }
+
+        /** Remove small connected components (noise) using flood fill */
+        function removeSmallBlobs(binary, w, h, minArea = 20) {
+          const visited = new Uint8Array(w * h);
+          const out = new Uint8Array(binary);
+
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const idx = y * w + x;
+              if (binary[idx] === 0 && !visited[idx]) {
+                // BFS flood fill
+                const queue = [idx];
+                const component = [idx];
+                visited[idx] = 1;
+                while (queue.length > 0) {
+                  const curr = queue.shift();
+                  const cx = curr % w,
+                    cy = Math.floor(curr / w);
+                  for (const [dx, dy] of [
+                    [-1, 0],
+                    [1, 0],
+                    [0, -1],
+                    [0, 1],
+                  ]) {
+                    const nx = cx + dx,
+                      ny = cy + dy;
+                    if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                      const ni = ny * w + nx;
+                      if (binary[ni] === 0 && !visited[ni]) {
+                        visited[ni] = 1;
+                        queue.push(ni);
+                        component.push(ni);
+                      }
+                    }
+                  }
+                }
+                // Remove if too small (noise / grid line fragments)
+                if (component.length < minArea) {
+                  for (const ci of component) out[ci] = 255;
+                }
+              }
+            }
+          }
+          return out;
+        }
+
+        /** Write binary array back to an RGBA ImageData */
+        function binaryToImageData(binary, w, h) {
+          const imgData = new ImageData(w, h);
+          for (let i = 0; i < binary.length; i++) {
+            const v = binary[i];
+            imgData.data[i * 4] = v;
+            imgData.data[i * 4 + 1] = v;
+            imgData.data[i * 4 + 2] = v;
+            imgData.data[i * 4 + 3] = 255;
+          }
+          return imgData;
+        }
+
+        // ========================================================
+        //  DETECT GRID LINES + AUTO-CROP
+        // ========================================================
+
+        /**
+         * Find strong horizontal/vertical lines to detect grid borders.
+         * Uses run-length encoding: a "line" is a row/col where a long
+         * continuous run of dark pixels exists (>40% of dimension).
+         */
+        function findGridLines(binary, w, h) {
+          const hLines = []; // rows that are horizontal lines
+          const vLines = []; // cols that are vertical lines
+
+          // Horizontal lines: look for rows with a long dark run
+          const hRunThresh = w * 0.35;
+          for (let y = 0; y < h; y++) {
+            let maxRun = 0,
+              run = 0;
+            for (let x = 0; x < w; x++) {
+              if (binary[y * w + x] === 0) {
+                run++;
+                maxRun = Math.max(maxRun, run);
+              } else {
+                run = 0;
+              }
+            }
+            if (maxRun >= hRunThresh) hLines.push(y);
+          }
+
+          // Vertical lines: look for cols with a long dark run
+          const vRunThresh = h * 0.35;
+          for (let x = 0; x < w; x++) {
+            let maxRun = 0,
+              run = 0;
+            for (let y = 0; y < h; y++) {
+              if (binary[y * w + x] === 0) {
+                run++;
+                maxRun = Math.max(maxRun, run);
+              } else {
+                run = 0;
+              }
+            }
+            if (maxRun >= vRunThresh) vLines.push(x);
+          }
+
+          return { hLines, vLines };
+        }
+
+        /**
+         * Cluster line positions into groups (grid lines are often 2-5px thick).
+         * Returns the center of each cluster.
+         */
+        function clusterLines(positions, minGap = 8) {
+          if (positions.length === 0) return [];
+          const sorted = [...positions].sort((a, b) => a - b);
+          const clusters = [[sorted[0]]];
+          for (let i = 1; i < sorted.length; i++) {
+            if (sorted[i] - sorted[i - 1] <= minGap) {
+              clusters[clusters.length - 1].push(sorted[i]);
+            } else {
+              clusters.push([sorted[i]]);
+            }
+          }
+          return clusters.map((c) =>
+            Math.round(c.reduce((a, b) => a + b) / c.length),
+          );
+        }
+
+        /**
+         * Robust grid detection with multiple fallback strategies:
+         *  1) Try to find 10 horizontal + 10 vertical grid lines → exact cell boundaries
+         *  2) If that fails, find at least outer border lines → crop region
+         *  3) Final fallback: use full image with small margin
+         *
+         * Returns { x, y, w, h, cellBounds: null | 9x9 array of {x,y,w,h} }
+         */
+        function detectGridRegion(gray, w, h) {
+          const thresh = otsuThreshold(gray);
+          const binary = new Uint8Array(w * h);
+          for (let i = 0; i < gray.length; i++) {
+            binary[i] = gray[i] < thresh ? 0 : 255;
+          }
+
+          const { hLines, vLines } = findGridLines(binary, w, h);
+          const hClusters = clusterLines(hLines);
+          const vClusters = clusterLines(vLines);
+
+          console.log(
+            `Grid detection: ${hClusters.length} h-lines, ${vClusters.length} v-lines`,
+          );
+
+          // Strategy 1: We found 10 h-lines and 10 v-lines (full grid)
+          if (hClusters.length >= 10 && vClusters.length >= 10) {
+            // Take exactly 10 of each (outer borders + 8 inner dividers)
+            const h10 = pickBestGridLines(hClusters, 10);
+            const v10 = pickBestGridLines(vClusters, 10);
+            if (h10 && v10) {
+              const cellBounds = [];
+              for (let r = 0; r < 9; r++) {
+                cellBounds[r] = [];
+                for (let c = 0; c < 9; c++) {
+                  cellBounds[r][c] = {
+                    x: v10[c],
+                    y: h10[r],
+                    w: v10[c + 1] - v10[c],
+                    h: h10[r + 1] - h10[r],
+                  };
+                }
+              }
+              return {
+                x: v10[0],
+                y: h10[0],
+                w: v10[9] - v10[0],
+                h: h10[9] - h10[0],
+                cellBounds,
+              };
+            }
+          }
+
+          // Strategy 2: Use outermost detected lines as borders
+          if (hClusters.length >= 2 && vClusters.length >= 2) {
+            const top = hClusters[0];
+            const bottom = hClusters[hClusters.length - 1];
+            const left = vClusters[0];
+            const right = vClusters[vClusters.length - 1];
+
+            const regionW = right - left;
+            const regionH = bottom - top;
+
+            // Validate: region should be at least 30% of image
+            if (regionW > w * 0.3 && regionH > h * 0.3) {
+              return {
+                x: left,
+                y: top,
+                w: regionW,
+                h: regionH,
+                cellBounds: null,
+              };
+            }
+          }
+
+          // Strategy 3: Dark pixel density scan (original approach, improved)
+          const rowDark = new Array(h).fill(0);
+          const colDark = new Array(w).fill(0);
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if (binary[y * w + x] === 0) {
+                rowDark[y]++;
+                colDark[x]++;
+              }
+            }
+          }
+
+          // Use a lower threshold (5% instead of 15%) to be less aggressive
+          const rowThresh = w * 0.05;
+          const colThresh = h * 0.05;
+
+          let top = 0,
+            bottom = h - 1,
+            left = 0,
+            right = w - 1;
+          for (let y = 0; y < h; y++) {
+            if (rowDark[y] > rowThresh) {
+              top = y;
+              break;
+            }
+          }
+          for (let y = h - 1; y >= 0; y--) {
+            if (rowDark[y] > rowThresh) {
+              bottom = y;
+              break;
+            }
+          }
+          for (let x = 0; x < w; x++) {
+            if (colDark[x] > colThresh) {
+              left = x;
+              break;
+            }
+          }
+          for (let x = w - 1; x >= 0; x--) {
+            if (colDark[x] > colThresh) {
+              right = x;
+              break;
+            }
+          }
+
+          let regionW = right - left;
+          let regionH = bottom - top;
+
+          // Validate: if result is too small, use full image
+          if (regionW < w * 0.5 || regionH < h * 0.5) {
+            console.log("Grid detection fallback: using full image");
+            const margin = Math.round(Math.min(w, h) * 0.02);
+            return {
+              x: margin,
+              y: margin,
+              w: w - 2 * margin,
+              h: h - 2 * margin,
+              cellBounds: null,
+            };
+          }
+
+          return { x: left, y: top, w: regionW, h: regionH, cellBounds: null };
+        }
+
+        /**
+         * From a list of candidate line positions, pick the N most evenly-spaced ones.
+         * Returns null if no valid selection found.
+         */
+        function pickBestGridLines(candidates, n) {
+          if (candidates.length < n) return null;
+          if (candidates.length === n) return candidates;
+
+          // Ideal spacing
+          const totalSpan = candidates[candidates.length - 1] - candidates[0];
+          const idealStep = totalSpan / (n - 1);
+
+          // Greedy: always take first and last, pick closest to ideal positions
+          const selected = [candidates[0]];
+          for (let i = 1; i < n - 1; i++) {
+            const idealPos = candidates[0] + idealStep * i;
+            let bestIdx = 0,
+              bestDist = Infinity;
+            for (let j = 0; j < candidates.length; j++) {
+              const dist = Math.abs(candidates[j] - idealPos);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = j;
+              }
+            }
+            selected.push(candidates[bestIdx]);
+          }
+          selected.push(candidates[candidates.length - 1]);
+
+          // Deduplicate and sort
+          const unique = [...new Set(selected)].sort((a, b) => a - b);
+          if (unique.length !== n) return null;
+
+          // Validate: cell sizes shouldn't vary more than 2x
+          for (let i = 1; i < unique.length; i++) {
+            const gap = unique[i] - unique[i - 1];
+            if (gap < idealStep * 0.4 || gap > idealStep * 2.0) return null;
+          }
+
+          return unique;
+        }
+
+        // ========================================================
+        //  TESSERACT WORKER MANAGEMENT (reuse single worker)
+        // ========================================================
+
+        async function getTesseractWorker() {
+          if (tesseractWorker) return tesseractWorker;
+          updateLoading("OCR motoru yükleniyor…", "");
+          const worker = await Tesseract.createWorker("eng", 1, {
+            logger: (m) => {
+              if (m.status === "recognizing text") {
+                updateLoading(null, Math.round(m.progress * 100) + "%");
+              }
+            },
+          });
+          await worker.setParameters({
+            tessedit_char_whitelist: "123456789",
+            tessedit_pageseg_mode: "10", // PSM_SINGLE_CHAR
+          });
+          tesseractWorker = worker;
+          return worker;
+        }
+
+        // ========================================================
+        //  CELL EXTRACTION & PROCESSING
+        // ========================================================
+
+        /**
+         * Extract a single cell, apply heavy preprocessing, return:
+         * { isEmpty, dataUrl, darkRatio }
+         *
+         * If cellBounds is provided, use exact cell coordinates;
+         * otherwise divide by cellW/cellH.
+         */
+        function extractAndProcessCell(
+          srcCanvas,
+          srcCtx,
+          r,
+          c,
+          cellW,
+          cellH,
+          cellBounds,
+        ) {
+          const tmpCanvas = document.createElement("canvas");
+          const tmpCtx = tmpCanvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+
+          let sx, sy, sw, sh;
+
+          if (cellBounds && cellBounds[r] && cellBounds[r][c]) {
+            // Use exact grid-line-based bounds — only need thin padding for line thickness
+            const cb = cellBounds[r][c];
+            const linePad = Math.max(
+              2,
+              Math.round(Math.min(cb.w, cb.h) * 0.08),
+            );
+            sx = cb.x + linePad;
+            sy = cb.y + linePad;
+            sw = cb.w - 2 * linePad;
+            sh = cb.h - 2 * linePad;
+          } else {
+            // Fallback: divide evenly with 13% padding to skip grid lines
+            const pad = 0.13;
+            sx = Math.floor(c * cellW + cellW * pad);
+            sy = Math.floor(r * cellH + cellH * pad);
+            sw = Math.floor(cellW * (1 - 2 * pad));
+            sh = Math.floor(cellH * (1 - 2 * pad));
+          }
+
+          if (sw < 4 || sh < 4)
+            return { isEmpty: true, dataUrl: null, darkRatio: 0 };
+
+          // Draw at native resolution first
+          tmpCanvas.width = sw;
+          tmpCanvas.height = sh;
+          tmpCtx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+          // Get grayscale
+          const rawData = tmpCtx.getImageData(0, 0, sw, sh);
+          let gray = toGrayscale(rawData.data, sw, sh);
+
+          // Light Gaussian blur to reduce noise
+          gray = gaussianBlur3x3(gray, sw, sh);
+
+          // Adaptive threshold with lower C for preserving thin strokes (6→9 curves)
+          const blockSize = Math.max(7, Math.floor(Math.min(sw, sh) / 2.5) | 1);
+          let binary = adaptiveThreshold(gray, sw, sh, blockSize, 6);
+
+          // Detect if inverted (white digits on dark bg)
+          let darkCount = 0;
+          for (let i = 0; i < binary.length; i++) {
+            if (binary[i] === 0) darkCount++;
+          }
+          const darkRatio = darkCount / binary.length;
+          if (darkRatio > 0.55) {
+            for (let i = 0; i < binary.length; i++) {
+              binary[i] = binary[i] === 0 ? 255 : 0;
+            }
+          }
+
+          // Remove border-touching components (grid line remnants)
+          binary = removeBorderBlobs(binary, sw, sh);
+
+          // Remove very small noise blobs, but keep small enough to preserve digit parts
+          // Use a very low threshold — only remove truly tiny specs
+          const minBlob = Math.max(3, Math.floor(sw * sh * 0.002));
+          binary = removeSmallBlobs(binary, sw, sh, minBlob);
+
+          // Re-count dark pixels after cleanup
+          let cleanDark = 0;
+          for (let i = 0; i < binary.length; i++) {
+            if (binary[i] === 0) cleanDark++;
+          }
+          const cleanRatio = cleanDark / binary.length;
+
+          // Very low threshold to not miss thin digits like 1
+          if (cleanRatio < 0.005 || cleanRatio > 0.8) {
+            return { isEmpty: true, dataUrl: null, darkRatio: cleanRatio };
+          }
+
+          // Find bounding box of the digit
+          const bbox = findDarkBoundingBox(binary, sw, sh);
+          if (!bbox || bbox.w < 2 || bbox.h < 2) {
+            return { isEmpty: true, dataUrl: null, darkRatio: cleanRatio };
+          }
+
+          // Check aspect ratio — but be lenient for "1" (very thin) and short wide artifacts
+          const aspectRatio = bbox.w / bbox.h;
+          if (aspectRatio > 5) {
+            // Very wide, short — likely a line fragment
+            return { isEmpty: true, dataUrl: null, darkRatio: cleanRatio };
+          }
+          // For very thin (like "1"), check height is reasonable (>30% of cell height)
+          if (aspectRatio < 0.12 && bbox.h < sh * 0.3) {
+            return { isEmpty: true, dataUrl: null, darkRatio: cleanRatio };
+          }
+
+          // Digit should occupy a meaningful portion of the cell
+          const bboxArea = bbox.w * bbox.h;
+          const cellArea = sw * sh;
+          if (bboxArea < cellArea * 0.01) {
+            return { isEmpty: true, dataUrl: null, darkRatio: cleanRatio };
+          }
+
+          // Crop to bounding box with padding, then resize to 96x96 for better OCR
+          const outSize = 96;
+          const outPad = 16;
+          const outCanvas = document.createElement("canvas");
+          outCanvas.width = outSize;
+          outCanvas.height = outSize;
+          const outCtx = outCanvas.getContext("2d");
+          outCtx.fillStyle = "#FFFFFF";
+          outCtx.fillRect(0, 0, outSize, outSize);
+
+          // Compute scaling to fit digit in (outSize - 2*outPad)
+          const fitW = outSize - 2 * outPad;
+          const fitH = outSize - 2 * outPad;
+          const scale = Math.min(fitW / bbox.w, fitH / bbox.h);
+          const dw = Math.round(bbox.w * scale);
+          const dh = Math.round(bbox.h * scale);
+          const dx = Math.round((outSize - dw) / 2);
+          const dy = Math.round((outSize - dh) / 2);
+
+          // Draw the cropped binary digit onto the clean output
+          const croppedImgData = binaryToImageData(binary, sw, sh);
+          tmpCanvas.width = sw;
+          tmpCanvas.height = sh;
+          tmpCtx.putImageData(croppedImgData, 0, 0);
+
+          outCtx.imageSmoothingEnabled = true;
+          outCtx.imageSmoothingQuality = "high";
+          outCtx.drawImage(
+            tmpCanvas,
+            bbox.x,
+            bbox.y,
+            bbox.w,
+            bbox.h,
+            dx,
+            dy,
+            dw,
+            dh,
+          );
+
+          // Final clean threshold — softer to preserve anti-aliased curves (9, 6, 8)
+          const finalData = outCtx.getImageData(0, 0, outSize, outSize);
+          for (let i = 0; i < finalData.data.length; i += 4) {
+            const g = finalData.data[i];
+            const bw = g < 140 ? 0 : 255;
+            finalData.data[i] = bw;
+            finalData.data[i + 1] = bw;
+            finalData.data[i + 2] = bw;
+          }
+          outCtx.putImageData(finalData, 0, 0);
+
+          return {
+            isEmpty: false,
+            dataUrl: outCanvas.toDataURL("image/png"),
+            darkRatio: cleanRatio,
+          };
+        }
+
+        /**
+         * Remove connected components that touch the image border.
+         * These are almost always grid line remnants, not digit strokes.
+         */
+        function removeBorderBlobs(binary, w, h) {
+          const out = new Uint8Array(binary);
+          const visited = new Uint8Array(w * h);
+
+          // Collect all border pixels that are dark
+          const borderSeeds = [];
+          for (let x = 0; x < w; x++) {
+            if (out[x] === 0) borderSeeds.push(x); // top row
+            if (out[(h - 1) * w + x] === 0) borderSeeds.push((h - 1) * w + x); // bottom row
+          }
+          for (let y = 0; y < h; y++) {
+            if (out[y * w] === 0) borderSeeds.push(y * w); // left col
+            if (out[y * w + w - 1] === 0) borderSeeds.push(y * w + w - 1); // right col
+          }
+
+          // BFS from each border seed
+          for (const seed of borderSeeds) {
+            if (visited[seed]) continue;
+            const queue = [seed];
+            const component = [seed];
+            visited[seed] = 1;
+            while (queue.length > 0) {
+              const curr = queue.shift();
+              const cx = curr % w,
+                cy = Math.floor(curr / w);
+              for (const [ddx, ddy] of [
+                [-1, 0],
+                [1, 0],
+                [0, -1],
+                [0, 1],
+              ]) {
+                const nx = cx + ddx,
+                  ny = cy + ddy;
+                if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                  const ni = ny * w + nx;
+                  if (out[ni] === 0 && !visited[ni]) {
+                    visited[ni] = 1;
+                    queue.push(ni);
+                    component.push(ni);
+                  }
+                }
+              }
+            }
+            // Remove border-touching components (unless they're very large = might be digit)
+            // A digit typically occupies 5-40% of the cell. Border blobs tend to be narrow strips.
+            const compArea = component.length;
+            const totalArea = w * h;
+            // If it's less than 40% of cell AND ratio of bbox to total is skewed, remove
+            if (compArea < totalArea * 0.4) {
+              for (const ci of component) out[ci] = 255;
+            }
+          }
+          return out;
+        }
+
+        // ========================================================
+        //  BUILD GRID / UI
+        // ========================================================
+
+        function buildGrid() {
+          sudokuGrid.innerHTML = "";
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              const inp = document.createElement("input");
+              inp.type = "text";
+              inp.maxLength = 1;
+              inp.dataset.row = r;
+              inp.dataset.col = c;
+              inp.inputMode = "numeric";
+              inp.pattern = "[0-9]";
+              inp.addEventListener("input", onCellInput);
+              inp.addEventListener("keydown", onCellKeydown);
+              sudokuGrid.appendChild(inp);
+            }
+          }
+        }
+
+        function onCellInput(e) {
+          const v = e.target.value.replace(/[^1-9]/g, "");
+          e.target.value = v;
+          const r = +e.target.dataset.row;
+          const c = +e.target.dataset.col;
+          currentBoard[r][c] = v ? parseInt(v) : 0;
+          e.target.classList.remove("error");
+          hideResult();
+
+          if (v) {
+            const idx = r * 9 + c;
+            if (idx < 80) sudokuGrid.children[idx + 1].focus();
+          }
+        }
+
+        function onCellKeydown(e) {
+          const r = +e.target.dataset.row;
+          const c = +e.target.dataset.col;
+          const idx = r * 9 + c;
+          if (e.key === "Backspace" && !e.target.value && idx > 0)
+            sudokuGrid.children[idx - 1].focus();
+          if (e.key === "ArrowUp" && r > 0) {
+            sudokuGrid.children[idx - 9].focus();
+            e.preventDefault();
+          }
+          if (e.key === "ArrowDown" && r < 8) {
+            sudokuGrid.children[idx + 9].focus();
+            e.preventDefault();
+          }
+          if (e.key === "ArrowLeft" && c > 0) {
+            sudokuGrid.children[idx - 1].focus();
+            e.preventDefault();
+          }
+          if (e.key === "ArrowRight" && c < 8) {
+            sudokuGrid.children[idx + 1].focus();
+            e.preventDefault();
+          }
+        }
+
+        function setGridValues(board) {
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              const inp = sudokuGrid.children[r * 9 + c];
+              const val = board[r][c];
+              inp.value = val > 0 ? val : "";
+              inp.classList.remove("solved", "error");
+              if (val > 0) givenCells[r][c] = true;
+            }
+          }
+          currentBoard = board.map((row) => [...row]);
+        }
+
+        function getGridValues() {
+          const board = Array.from({ length: 9 }, () => Array(9).fill(0));
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              const v = sudokuGrid.children[r * 9 + c].value;
+              board[r][c] = v ? parseInt(v) : 0;
+            }
+          }
+          return board;
+        }
+
+        // --- File Upload ---
+        fileInput.addEventListener("change", (e) => {
+          if (e.target.files.length) handleFile(e.target.files[0]);
+        });
+
+        uploadArea.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          uploadArea.classList.add("drag-over");
+        });
+
+        uploadArea.addEventListener("dragleave", () =>
+          uploadArea.classList.remove("drag-over"),
+        );
+
+        uploadArea.addEventListener("drop", (e) => {
+          e.preventDefault();
+          uploadArea.classList.remove("drag-over");
+          if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        function handleFile(file) {
+          if (!file.type.startsWith("image/")) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            previewImg.src = e.target.result;
+            previewWrapper.classList.add("show");
+            uploadArea.style.display = "none";
+            btnAnalyze.disabled = false;
+          };
+          reader.readAsDataURL(file);
+        }
+
+        btnRemoveImg.addEventListener("click", () => {
+          previewWrapper.classList.remove("show");
+          uploadArea.style.display = "";
+          fileInput.value = "";
+          btnAnalyze.disabled = true;
+          previewImg.src = "";
+        });
+
+        // --- Manual Entry ---
+        btnManualEntry.addEventListener("click", () => {
+          buildGrid();
+          currentBoard = Array.from({ length: 9 }, () => Array(9).fill(0));
+          givenCells = Array.from({ length: 9 }, () => Array(9).fill(false));
+          gridTitle.textContent = "Sudoku Gir";
+          gridSection.classList.add("show");
+          mainActions.style.display = "none";
+          hideResult();
+        });
+
+        // ========================================================
+        //  MAIN ANALYSIS PIPELINE
+        // ========================================================
+
+        btnAnalyze.addEventListener("click", analyzeImage);
+
+        async function analyzeImage() {
+          showLoading("Görsel ön işleniyor…");
+
+          try {
+            // 1) Load image
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            await new Promise((resolve, reject) => {
+              img.onload = resolve;
+              img.onerror = reject;
+              img.src = previewImg.src;
+            });
+
+            // 2) Draw original image to canvas & get grayscale
+            const origW = img.naturalWidth;
+            const origH = img.naturalHeight;
+
+            // Resize if image is very large (speeds up processing)
+            const MAX_DIM = 1400;
+            let drawW = origW,
+              drawH = origH;
+            if (Math.max(origW, origH) > MAX_DIM) {
+              const ratio = MAX_DIM / Math.max(origW, origH);
+              drawW = Math.round(origW * ratio);
+              drawH = Math.round(origH * ratio);
+            }
+
+            canvas.width = drawW;
+            canvas.height = drawH;
+            ctx.drawImage(img, 0, 0, drawW, drawH);
+
+            const rawImgData = ctx.getImageData(0, 0, drawW, drawH);
+            const fullGray = toGrayscale(rawImgData.data, drawW, drawH);
+
+            // 3) Auto-detect grid region (with line-based detection)
+            updateLoading("Grid bölgesi tespit ediliyor…");
+            const region = detectGridRegion(fullGray, drawW, drawH);
+            console.log("Grid region:", region);
+
+            // 4) Crop to grid region
+            const gridCanvas = document.createElement("canvas");
+            gridCanvas.width = region.w;
+            gridCanvas.height = region.h;
+            const gridCtx = gridCanvas.getContext("2d", {
+              willReadFrequently: true,
+            });
+            gridCtx.drawImage(
+              canvas,
+              region.x,
+              region.y,
+              region.w,
+              region.h,
+              0,
+              0,
+              region.w,
+              region.h,
+            );
+
+            // If cellBounds were detected, adjust them relative to crop origin
+            let cellBounds = null;
+            if (region.cellBounds) {
+              cellBounds = [];
+              for (let r = 0; r < 9; r++) {
+                cellBounds[r] = [];
+                for (let c = 0; c < 9; c++) {
+                  const cb = region.cellBounds[r][c];
+                  cellBounds[r][c] = {
+                    x: cb.x - region.x,
+                    y: cb.y - region.y,
+                    w: cb.w,
+                    h: cb.h,
+                  };
+                }
+              }
+              console.log(
+                "Using exact cell boundaries from grid line detection",
+              );
+            }
+
+            // 5) Initialize OCR worker (reusable)
+            const worker = await getTesseractWorker();
+
+            // 6) Process each cell
+            const cellW = region.w / 9;
+            const cellH = region.h / 9;
+            const board = Array.from({ length: 9 }, () => Array(9).fill(0));
+            let processed = 0;
+            const total = 81;
+
+            updateLoading("Hücreler tanınıyor…", "0%");
+
+            for (let r = 0; r < 9; r++) {
+              for (let c = 0; c < 9; c++) {
+                processed++;
+                if (processed % 3 === 0 || processed === total) {
+                  updateLoading(
+                    `Hücre ${processed}/${total} işleniyor…`,
+                    `${Math.round((processed / total) * 100)}%`,
+                  );
+                  await new Promise((r) => setTimeout(r, 0));
+                }
+
+                const cell = extractAndProcessCell(
+                  gridCanvas,
+                  gridCtx,
+                  r,
+                  c,
+                  cellW,
+                  cellH,
+                  cellBounds,
+                );
+                if (cell.isEmpty) {
+                  board[r][c] = 0;
+                  continue;
+                }
+
+                // OCR with shared worker
+                try {
+                  const result = await worker.recognize(cell.dataUrl);
+                  const text = result.data.text.trim().replace(/[^1-9]/g, "");
+                  const conf = result.data.confidence;
+
+                  if (text.length >= 1) {
+                    // Take first valid digit
+                    const digit = parseInt(text[0]);
+                    if (digit >= 1 && digit <= 9 && conf > 15) {
+                      board[r][c] = digit;
+                    }
+
+                    // If multiple chars, also check individual symbol confidences
+                    if (
+                      text.length > 1 &&
+                      result.data.words &&
+                      result.data.words.length > 0
+                    ) {
+                      const word = result.data.words[0];
+                      if (word.symbols && word.symbols.length > 0) {
+                        let bestChar = null,
+                          bestConf = 0;
+                        for (const sym of word.symbols) {
+                          const d = parseInt(sym.text);
+                          if (d >= 1 && d <= 9 && sym.confidence > bestConf) {
+                            bestConf = sym.confidence;
+                            bestChar = d;
+                          }
+                        }
+                        if (bestChar && bestConf > 20) {
+                          board[r][c] = bestChar;
+                        }
+                      }
+                    }
+                  }
+                } catch (e) {
+                  board[r][c] = 0;
+                }
+              }
+            }
+
+            // 7) Post-processing: count filled cells
+            let filledCount = 0;
+            for (let r = 0; r < 9; r++) {
+              for (let c = 0; c < 9; c++) {
+                if (board[r][c] > 0) filledCount++;
+              }
+            }
+
+            // Display the recognized board
+            buildGrid();
+            givenCells = Array.from({ length: 9 }, () => Array(9).fill(false));
+            setGridValues(board);
+            gridTitle.textContent = "Tanınan Sudoku";
+            gridSection.classList.add("show");
+            mainActions.style.display = "none";
+            hideLoading();
+
+            if (filledCount < 10) {
+              showResult(
+                "⚠️ Çok az sayı tanınabildi (" +
+                  filledCount +
+                  "/81). Görselin sadece sudoku grid'ini içerdiğinden emin olun. Gereksiz beyaz alanları kırparak tekrar deneyin.",
+                false,
+              );
+            } else if (filledCount > 55) {
+              showResult(
+                "⚠️ Çok fazla hücre dolu görünüyor (" +
+                  filledCount +
+                  "/81). Bazı boş hücreler yanlış tanınmış olabilir.",
+                false,
+              );
+            } else {
+              showResult(
+                filledCount +
+                  ' hücre tanındı. Yanlış olanları düzeltip "Çöz!" butonuna basın.',
+                true,
+              );
+            }
+          } catch (err) {
+            console.error(err);
+            hideLoading();
+            alert("Görsel analiz edilirken bir hata oluştu: " + err.message);
+          }
+        }
+
+        // ========================================================
+        //  SUDOKU SOLVER (Backtracking)
+        // ========================================================
+
+        function isValid(board, row, col, num) {
+          for (let c = 0; c < 9; c++) {
+            if (board[row][c] === num) return false;
+          }
+          for (let r = 0; r < 9; r++) {
+            if (board[r][col] === num) return false;
+          }
+          const boxR = Math.floor(row / 3) * 3;
+          const boxC = Math.floor(col / 3) * 3;
+          for (let r = boxR; r < boxR + 3; r++) {
+            for (let c = boxC; c < boxC + 3; c++) {
+              if (board[r][c] === num) return false;
+            }
+          }
+          return true;
+        }
+
+        function solveSudoku(board) {
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              if (board[r][c] === 0) {
+                for (let num = 1; num <= 9; num++) {
+                  if (isValid(board, r, c, num)) {
+                    board[r][c] = num;
+                    if (solveSudoku(board)) return true;
+                    board[r][c] = 0;
+                  }
+                }
+                return false;
+              }
+            }
+          }
+          return true;
+        }
+
+        function validateBoard(board) {
+          for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+              const val = board[r][c];
+              if (val === 0) continue;
+              board[r][c] = 0;
+              if (!isValid(board, r, c, val)) {
+                board[r][c] = val;
+                return { valid: false, row: r, col: c };
+              }
+              board[r][c] = val;
+            }
+          }
+          return { valid: true };
+        }
+
+        btnSolve.addEventListener("click", () => {
+          const board = getGridValues();
+          hideResult();
+
+          for (let i = 0; i < 81; i++) {
+            sudokuGrid.children[i].classList.remove("solved", "error");
+          }
+
+          const validation = validateBoard(board);
+          if (!validation.valid) {
+            const idx = validation.row * 9 + validation.col;
+            sudokuGrid.children[idx].classList.add("error");
+            showResult(
+              "Geçersiz sudoku! Çakışan hücreler var. Lütfen kontrol edin.",
+              false,
+            );
+            return;
+          }
+
+          givenCells = board.map((row) => row.map((v) => v > 0));
+
+          const solveBoard = board.map((row) => [...row]);
+          if (solveSudoku(solveBoard)) {
+            for (let r = 0; r < 9; r++) {
+              for (let c = 0; c < 9; c++) {
+                const inp = sudokuGrid.children[r * 9 + c];
+                inp.value = solveBoard[r][c];
+                if (!givenCells[r][c]) inp.classList.add("solved");
+              }
+            }
+            currentBoard = solveBoard;
+            showResult("Sudoku başarıyla çözüldü! ✨", true);
+          } else {
+            showResult(
+              "Bu sudoku çözülemedi. Lütfen girilen sayıları kontrol edin.",
+              false,
+            );
+          }
+        });
+
+        btnClear.addEventListener("click", () => {
+          buildGrid();
+          currentBoard = Array.from({ length: 9 }, () => Array(9).fill(0));
+          givenCells = Array.from({ length: 9 }, () => Array(9).fill(false));
+          hideResult();
+        });
+
+        btnReset.addEventListener("click", () => {
+          gridSection.classList.remove("show");
+          mainActions.style.display = "";
+          previewWrapper.classList.remove("show");
+          uploadArea.style.display = "";
+          fileInput.value = "";
+          btnAnalyze.disabled = true;
+          previewImg.src = "";
+          hideResult();
+        });
+
+        // --- UI Helpers ---
+        function showLoading(msg) {
+          loadingText.textContent = msg;
+          progressText.textContent = "";
+          loadingOverlay.classList.add("show");
+        }
+
+        function updateLoading(msg, progress) {
+          if (msg) loadingText.textContent = msg;
+          if (progress) progressText.textContent = progress;
+        }
+
+        function hideLoading() {
+          loadingOverlay.classList.remove("show");
+        }
+
+        function showResult(msg, success) {
+          resultMsg.textContent = msg;
+          resultMsg.className = "result-msg " + (success ? "success" : "error");
+        }
+
+        function hideResult() {
+          resultMsg.className = "result-msg";
+          resultMsg.textContent = "";
+        }
+
+        // --- Init ---
+        buildGrid();
+      })();
+    </script>
+  </body>
+</html>
